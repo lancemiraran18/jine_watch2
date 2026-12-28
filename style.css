@@ -114,7 +114,11 @@ nav.bar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.
 .info{position:static;width:auto;padding:16px;background:#141417}
 #hero{max-height:none}
 #rows img{width:72px}
+#player{margin-inline:calc(-1 * max(16px,4vw));border-radius:0}
+/* Drive's player does not fit a phone-sized frame: lay it out at twice the size, then shrink it */
+#player iframe{width:200%;height:200%;transform:scale(.5);transform-origin:0 0}
 }
+@media(orientation:landscape) and (max-height:500px){#player{max-width:calc((100dvh - 100px) * 16 / 9);margin-inline:auto}}
 /* Narrow phones: without this the fullscreen button is cut off */
 @media(max-width:420px){#player .art-control-volume,#player .art-control-pip{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
