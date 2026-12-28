@@ -1,10 +1,15 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0B0B0D">
 <title>JINE</title><link rel="stylesheet" href="style.css">
-<header><a href="#" class="logo">JINE</a><input id="q" type="search" placeholder="Search" aria-label="Search"></header>
-<main id="app">Loading…</main>
+<header><a href="#" class="logo">JINE</a><nav class="top"><a href="#">Home</a><a href="#downloads">Downloads</a></nav><input id="q" type="search" placeholder="Search episodes" aria-label="Search episodes"></header>
+<main id="app"><div class="skel wide"></div><div class="grid"><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i></div></main>
+<nav class="bar" aria-label="Main">
+  <a href="#"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Home</a>
+  <button id="seek"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg>Search</button>
+  <a href="#downloads"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/></svg>Downloads</a>
+</nav>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/artplayer@5/dist/artplayer.js"></script>
-<script src="config.js"></script><script src="common.js"></script><script src="app.js"></script>
+<script src="config.js"></script><script src="common.js"></script><script src="fx.js"></script><script src="app.js"></script>

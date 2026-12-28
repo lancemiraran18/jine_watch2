@@ -5,12 +5,22 @@ async function refresh() {
   const { data, error } = await list()
   if (error) return say(error.message)
   videos = data
-  $('#count').textContent = data.length + ' videos'
-  $('#rows').innerHTML = data.map((v, i) => `<li>${esc(v.title)} S${v.season ?? '-'} E${v.episode ?? '-'} <button data-a="edit" data-i="${i}">Edit</button> <button data-a="next" data-i="${i}">Add next episode</button> <button data-a="del" data-i="${i}">Delete</button></li>`).join('')
+  $('#count').textContent = data.length
+  $('#seasons').textContent = new Set(data.filter(v => v.season).map(v => `${v.title} ${v.season}`)).size
+  render()
 }
+function render() {
+  const q = $('#find').value.toLowerCase()
+  $('#rows').innerHTML = videos.map((v, i) => [v, i])
+    .filter(([v]) => `${v.title} ${v.episode_title} ${v.episode}`.toLowerCase().includes(q))
+    .map(([v, i]) => `<li><img loading="lazy" alt="" src="${esc(thumb(v))}"><span><b>${esc(v.title)}</b><small>Season ${v.season ?? '-'}, episode ${v.episode ?? '-'}</small></span><div class="row"><button data-a="edit" data-i="${i}">Edit</button><button data-a="next" data-i="${i}">Add next episode</button><button class="danger" data-a="del" data-i="${i}">Delete</button></div></li>`).join('') || '<li>No videos found</li>'
+}
+$('#find').oninput = render
+$('#out').onclick = async () => { await db.auth.signOut(); location.reload() }
+const mode = (title, action) => { $('#mode').textContent = title; form.querySelector('.go').textContent = action }
 async function enter() {
   const { data } = await db.auth.getSession()
-  if (data.session) { login.hidden = true; $('#dash').hidden = false; refresh() }
+  if (data.session) { login.hidden = true; $('#dash').hidden = $('#out').hidden = false; refresh() }
 }
 async function up(file) {
   const path = `${Date.now()}-${file.name.replace(/[^\w.]/g, '_')}`
@@ -25,7 +35,7 @@ login.onsubmit = async e => {
   const { error } = await db.auth.signInWithPassword({ email: login.elements.email.value, password: login.elements.password.value })
   error ? say(error.message) : (say(''), enter())
 }
-form.onreset = () => { editing = null }
+form.onreset = () => { editing = null; mode('Publish video', 'Publish') }
 form.onsubmit = async e => {
   e.preventDefault()
   const f = form.elements, button = e.submitter
@@ -53,7 +63,7 @@ $('#rows').onclick = async e => {
   form.reset()
   const keys = a === 'edit' ? ['link', 'title', 'season', 'episode', 'episode_title', 'description'] : ['title', 'season']
   keys.forEach(k => form.elements[k].value = v[k] ?? '')
-  if (a === 'edit') editing = v.id
+  if (a === 'edit') { editing = v.id; mode('Edit video', 'Save changes') }
   else form.elements.episode.value = (v.episode || 0) + 1
   form.scrollIntoView()
 }

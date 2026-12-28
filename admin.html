@@ -1,30 +1,34 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0B0B0D">
 <title>JINE admin</title><link rel="stylesheet" href="style.css">
-<header><a href="/" class="logo">JINE</a></header>
+<header><a href="/" class="logo">JINE</a><nav class="top keep"><a href="/">View site</a><button id="out" hidden>Log out</button></nav></header>
 <main>
 <p id="msg" role="status"></p>
-<form id="login">
+<form id="login" class="panel">
+  <i class="clover"></i><h1>Admin sign in</h1>
   <input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="username" required>
   <input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
-  <label><input type="checkbox" id="show"> Show password</label><button class="go">Log in</button>
+  <label class="check"><input type="checkbox" id="show"> Show password</label><button class="go">Log in</button>
 </form>
 <section id="dash" hidden>
-  <form id="pub">
-    <input name="link" type="url" placeholder="Drive link" aria-label="Drive link" required>
-    <input name="title" placeholder="Title" aria-label="Title" required>
-    <input name="season" type="number" min="1" placeholder="Season" aria-label="Season">
-    <input name="episode" type="number" min="1" placeholder="Episode" aria-label="Episode">
-    <input name="episode_title" placeholder="Episode title" aria-label="Episode title">
-    <textarea name="description" placeholder="Description" aria-label="Description"></textarea>
-    <label>Thumbnail <input name="thumb" type="file" accept="image/*"></label>
-    <label>Subtitles <input name="subs" type="file" accept=".srt,.vtt,.ass" multiple></label>
+  <div class="stats"><div class="panel"><small>Videos</small><b id="count">0</b></div><div class="panel"><small>Seasons</small><b id="seasons">0</b></div></div>
+  <form id="pub" class="panel">
+    <h2 id="mode">Publish video</h2>
+    <label>Drive link<input name="link" type="url" required></label>
+    <label>Title<input name="title" required></label>
+    <div class="two"><label>Season<input name="season" type="number" min="1"></label><label>Episode<input name="episode" type="number" min="1"></label></div>
+    <label>Episode title<input name="episode_title"></label>
+    <label>Description<textarea name="description" rows="4"></textarea></label>
+    <div class="two">
+      <label class="drop" data-hint="Drop an image here"><input name="thumb" type="file" accept="image/*"><img hidden alt=""><b>Thumbnail</b><small>Drop an image here</small></label>
+      <label class="drop" data-hint="Drop .srt, .vtt or .ass here"><input name="subs" type="file" accept=".srt,.vtt,.ass" multiple><b>Subtitles</b><small>Drop .srt, .vtt or .ass here</small></label>
+    </div>
     <small>Upload MP4. MKV fails on iPhone.</small>
-    <button class="go">Publish</button><button type="reset">Clear</button>
+    <div class="row"><button class="go">Publish</button><button type="reset">Clear</button></div>
   </form>
-  <h2 id="count"></h2><ul id="rows"></ul>
+  <div class="panel"><h2>Library</h2><input id="find" type="search" placeholder="Search library" aria-label="Search library"><ul id="rows"></ul></div>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script><script src="common.js"></script><script src="admin.js"></script>
+<script src="config.js"></script><script src="common.js"></script><script src="fx.js"></script><script src="admin.js"></script>
