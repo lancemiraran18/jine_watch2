@@ -4,18 +4,6 @@ const pick = ids => ids.map(id => videos.find(v => v.id === id)).filter(Boolean)
 const lang = n => (n.match(/[._-](ja|jpn|fil|tl|es)\.\w+$/i)?.[1] || 'en').toUpperCase()
 console.assert(lang('a.en.srt') === 'EN' && lang('a.ja.ass') === 'JA', 'sub label broken')
 
-// Own pictures (CONFIG.characters) win; otherwise AniList's public API, cached per device
-async function cast() {
-  let a = CONFIG.characters
-  try { a ||= JSON.parse(localStorage.cast || 'null') } catch {}
-  if (!a) try {
-    const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: '{Media(search:"Black Clover",type:ANIME,format:TV){characters(sort:FAVOURITES_DESC,perPage:16){nodes{name{full}image{large}}}}}' }) })
-    a = (await r.json()).data.Media.characters.nodes.map(c => ({ name: c.name.full, img: c.image.large }))
-    try { localStorage.cast = JSON.stringify(a) } catch {}
-  } catch { return }
-  const box = $('#cast')
-  if (box && a.length) box.innerHTML = `<h2>Characters</h2><div class="cast">${a.map(c => `<figure><img loading="lazy" src="${esc(c.img)}" alt=""><figcaption>${esc(c.name)}</figcaption></figure>`).join('')}</div>${CONFIG.characters ? '' : '<small>Character pictures from AniList</small>'}`
-}
 const seen = () => { try { return JSON.parse(localStorage.seen) || [] } catch { return [] } }
 const toast = m => { $('#toast').textContent = m; $('#toast').className = 'on'; setTimeout(() => $('#toast').className = '', 2500) }
 const label = v => [v.season && 'S' + v.season, v.episode && 'E' + v.episode, v.episode_title].filter(Boolean).join(' · ')
@@ -81,7 +69,7 @@ function watch(v) {
     const iphone = /iPhone/.test(navigator.userAgent) // native iPhone fullscreen hides subtitles
     const show = (u, type) => { art.subtitle.switch(u, { type }); art.subtitle.show = true }
     art = new Artplayer({
-      container: '#player', id: v.id, url, type: 'mp4', theme: '#C1121F',
+      container: '#player', id: v.id, url, type: 'mp4', theme: '#8fb255',
       playsInline: true, autoPlayback: true, hotkey: true, setting: true, playbackRate: true, aspectRatio: innerWidth > 640, miniProgressBar: true,
       pip: innerWidth > 640, fullscreen: !iphone, fullscreenWeb: true, lock: true, fastForward: true, autoOrientation: true, subtitleOffset: true,
       subtitle: subs[0] ? { url: subs[0].url, type: ext(subs[0].url) } : {},
@@ -114,8 +102,8 @@ function route() {
   art?.destroy(); art = null; watcher.disconnect(); yt = null
   const h = location.hash.slice(1), searching = $('#q').value
   const v = !searching && videos.find(x => x.id === h)
-  v ? watch(v) : !searching && h === 'downloads' ? downloads() : home()
-  document.querySelectorAll('nav a').forEach(a => a.toggleAttribute('data-on', a.hash === (h === 'downloads' ? '#downloads' : '')))
+  v ? watch(v) : !searching && h.startsWith('c/') ? person(h.slice(2)) : !searching && h === 'downloads' ? downloads() : home()
+  document.querySelectorAll('nav a').forEach(a => a.toggleAttribute('data-on', a.hash === (h === 'downloads' ? '#downloads' : h.startsWith('c/') ? '#c/' : '')))
 }
 $('#seek').onclick = () => { scrollTo(0, 0); $('#q').focus() }
 async function load() {
