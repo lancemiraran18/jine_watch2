@@ -36,16 +36,16 @@ function home() {
 
 function watch(v) {
   const eps = videos.filter(x => x.title === v.title).sort((a, b) => a.season - b.season || a.episode - b.episode)
-  const i = eps.indexOf(v), prev = eps[i - 1], next = eps[i + 1], url = src(v.link), subs = v.subs || []
-  const ext = u => u.split('.').pop().toLowerCase()
+  const i = eps.indexOf(v), prev = eps[i - 1], next = eps[i + 1], url = src(v.link), subs = v.subs || [], drive = embed(v.link)
   const seasons = [...new Set(eps.map(x => x.season))]
+  // No allow-popups in the sandbox: Drive's pop-out button cannot take viewers off the site
   $('#app').innerHTML = `<div class="watch"><div>
-    <div id="player"></div>
+    <div id="player">${drive ? `<iframe src="${esc(drive)}" title="${esc(v.title)} video" allow="autoplay; fullscreen" allowfullscreen sandbox="allow-scripts allow-same-origin"></iframe>` : ''}</div>
     <p id="fail" role="alert" hidden>Video did not load. The host may be busy or blocking playback. Retry, or use Download. <button id="retry">Retry</button></p>
     <h1>${esc(v.title)}</h1><p class="meta">${esc(label(v))}</p>
     <p class="row">${prev ? `<a class="btn" href="#${prev.id}">Previous</a>` : ''}${next ? `<a class="btn" id="next" href="#${next.id}">Next</a>` : ''}<a class="btn go" id="dl" href="${esc(url)}" download>Download</a>${subs.map(s => `<a class="btn sub" href="${esc(s.url)}?download=${encodeURIComponent(s.name)}">Subtitle (${esc(s.name.split('.').slice(1).slice(-2).join('.'))})</a>`).join('')}<button id="share">Share</button></p>
     <p>${esc(v.description)}</p>
-    <label class="drop" data-hint="Drop .srt, .vtt or .ass here"><input id="own" type="file" accept=".srt,.vtt,.ass"><b>Your subtitle file</b><small>Drop .srt, .vtt or .ass here</small></label>
+    ${drive ? '' : `<label class="drop" data-hint="Drop .srt, .vtt or .ass here"><input id="own" type="file" accept=".srt,.vtt,.ass"><b>Your subtitle file</b><small>Drop .srt, .vtt or .ass here</small></label>`}
   </div><aside class="panel"><h2>Episodes</h2>
     ${seasons.length > 1 ? `<div class="tabs">${seasons.map(n => `<button data-s="${n}" aria-pressed="${n === v.season}">${n ? 'Season ' + n : 'Extras'}</button>`).join('')}</div>` : ''}
     <ol class="eps">${eps.map(x => `<li data-s="${x.season}" ${x.season === v.season ? '' : 'hidden'}><a href="#${x.id}" ${x === v ? 'aria-current="true"' : ''}><img loading="lazy" alt="" src="${esc(thumb(x))}"><span><b>${esc(x.episode_title || x.title)}</b><small>${x.episode ? 'Episode ' + x.episode : ''}</small></span></a></li>`).join('')}</ol>
@@ -55,23 +55,26 @@ function watch(v) {
     tabs.forEach(t => t.setAttribute('aria-pressed', t === b))
     document.querySelectorAll('.eps li').forEach(li => li.hidden = li.dataset.s !== b.dataset.s)
   })
-  const iphone = /iPhone/.test(navigator.userAgent) // native iPhone fullscreen hides subtitles
-  const show = (u, type) => { art.subtitle.switch(u, { type }); art.subtitle.show = true }
-  art = new Artplayer({
-    container: '#player', id: v.id, url, type: 'mp4', theme: '#C1121F',
-    playsInline: true, autoPlayback: true, hotkey: true, setting: true, playbackRate: true, aspectRatio: true,
-    pip: true, fullscreen: !iphone, fullscreenWeb: true, lock: true, fastForward: true, autoOrientation: true, subtitleOffset: true,
-    subtitle: subs[0] ? { url: subs[0].url, type: ext(subs[0].url) } : {},
-    settings: subs.length ? [{ html: 'Subtitles', selector: [{ html: 'Off' }, ...subs.map(s => ({ html: esc(s.name), url: s.url }))],
-      onSelect(s) { s.url ? show(s.url, ext(s.url)) : art.subtitle.show = false; return s.html } }] : [],
-    controls: [{ position: 'right', html: '+85s', tooltip: 'Skip intro', click: () => { art.seek = art.currentTime + 85 } }]
-  })
-  art.on('error', (_, n) => { if (n >= Artplayer.RECONNECT_TIME_MAX) $('#fail').hidden = false })
+  if (!drive) {
+    const ext = u => u.split('.').pop().toLowerCase()
+    const iphone = /iPhone/.test(navigator.userAgent) // native iPhone fullscreen hides subtitles
+    const show = (u, type) => { art.subtitle.switch(u, { type }); art.subtitle.show = true }
+    art = new Artplayer({
+      container: '#player', id: v.id, url, type: 'mp4', theme: '#C1121F',
+      playsInline: true, autoPlayback: true, hotkey: true, setting: true, playbackRate: true, aspectRatio: true,
+      pip: true, fullscreen: !iphone, fullscreenWeb: true, lock: true, fastForward: true, autoOrientation: true, subtitleOffset: true,
+      subtitle: subs[0] ? { url: subs[0].url, type: ext(subs[0].url) } : {},
+      settings: subs.length ? [{ html: 'Subtitles', selector: [{ html: 'Off' }, ...subs.map(s => ({ html: esc(s.name), url: s.url }))],
+        onSelect(s) { s.url ? show(s.url, ext(s.url)) : art.subtitle.show = false; return s.html } }] : [],
+      controls: [{ position: 'right', html: '+85s', tooltip: 'Skip intro', click: () => { art.seek = art.currentTime + 85 } }]
+    })
+    art.on('error', (_, n) => { if (n >= Artplayer.RECONNECT_TIME_MAX) $('#fail').hidden = false })
+    $('#own').onchange = e => { const f = e.target.files[0]; if (f) show(URL.createObjectURL(f), ext(f.name)) }
+  }
   $('#retry').onclick = route
   $('#dl').onclick = () => { toast('Download started'); try { localStorage.dl = JSON.stringify([v.id, ...saved().filter(x => x !== v.id)]) } catch {} }
   document.querySelectorAll('.sub').forEach(a => a.onclick = () => toast('Download started'))
   $('#share').onclick = () => (navigator.share ? navigator.share({ url: location.href }) : navigator.clipboard.writeText(location.href).then(() => toast('Link copied'))).catch(() => {})
-  $('#own').onchange = e => { const f = e.target.files[0]; if (f) show(URL.createObjectURL(f), ext(f.name)) }
   try { localStorage.seen = JSON.stringify([v.id, ...seen().filter(x => x !== v.id)].slice(0, 6)) } catch {}
 }
 
@@ -84,7 +87,6 @@ function route() {
   art?.destroy(); art = null; watcher.disconnect(); yt = null
   const h = location.hash.slice(1), searching = $('#q').value
   const v = !searching && videos.find(x => x.id === h)
-  document.body.classList.toggle('watching', !!v)
   v ? watch(v) : !searching && h === 'downloads' ? downloads() : home()
   document.querySelectorAll('nav a').forEach(a => a.toggleAttribute('data-on', a.hash === (h === 'downloads' ? '#downloads' : '')))
 }
