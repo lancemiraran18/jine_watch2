@@ -1,5 +1,6 @@
-// Facts are short notes written for JINE. Pictures load live from MyAnimeList (Jikan API); none are stored in this project.
-const API = 'https://api.jikan.moe/v4/'
+// Facts are short notes written for JINE. Pictures load live from MyAnimeList (Tenrai API; Jikan's public API shut down on 1 Oct 2026); none are stored in this project.
+const API = 'https://api.tenrai.org/v1/'
+const CREDIT = 'Pictures from MyAnimeList via Tenrai. Rights stay with their owners.'
 const ICON = {
   x: 'M6 6l12 12M18 6L6 18', wind: 'M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7',
   drop: 'M12 3c-4 6-6 8-6 12a6 6 0 0 0 12 0c0-4-2-6-6-12z', moon: 'M14 3a9 9 0 1 0 7 13 8 8 0 0 1-7-13z',
@@ -31,27 +32,27 @@ console.assert(keyOf('Silva, Noelle') === 'Noelle' && !keyOf('Silva, Solid'), 'n
 let MAL
 async function mal() {
   if (MAL) return MAL
-  try { MAL = JSON.parse(localStorage.mal) } catch {}
+  try { MAL = JSON.parse(localStorage.mal2) } catch {}
   if (!MAL) try {
     const { data } = await (await fetch(API + 'anime/34572/characters')).json()
     const m = {}
     // most popular first, so a shared family name picks the right person
     for (const { character: x } of data.sort((a, b) => b.favorites - a.favorites)) { const k = keyOf(x.name); if (k) m[k] ||= { id: x.mal_id, img: x.images.jpg.image_url } }
-    MAL = m
-    try { localStorage.mal = JSON.stringify(m) } catch {}
+    if (Object.keys(m).length) { MAL = m; try { localStorage.mal2 = JSON.stringify(m) } catch {} }
   } catch {}
   return MAL || {}
 }
 const icon = c => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[c[4]]}"/></svg>`
-const face = (c, m) => m?.img ? `<img src="${esc(m.img)}" alt="${c[1]}">` : `<b class="mono">${c[0][0]}</b>`
+const face = (c, m) => m?.img ? `<img referrerpolicy="no-referrer" src="${esc(m.img)}" alt="${c[1]}">` : `<b class="mono">${c[0][0]}</b>`
 
 async function cast() {
-  const draw = m => {
+  const draw = (m, note = '') => {
     const el = $('#cast')
-    if (el) el.innerHTML = `<h2>Characters</h2><div class="who-grid">${CHARS.map(c => `<a class="who" href="#c/${c[0].toLowerCase()}">${face(c, m[c[0]])}<span class="tip">${icon(c)}<b>${c[3]} magic</b><small>${c[2]}</small><small>${c[5]}</small></span><strong>${c[1]}</strong></a>`).join('')}</div>`
+    if (el) el.innerHTML = `<h2>Characters</h2><div class="who-grid">${CHARS.map(c => `<a class="who" href="#c/${c[0].toLowerCase()}">${face(c, m[c[0]])}<span class="tip">${icon(c)}<b>${c[3]} magic</b><small>${c[2]}</small><small>${c[5]}</small></span><strong>${c[1]}</strong></a>`).join('')}</div><small class="credit">${note}</small>`
   }
   draw(MAL || {})
-  draw(await mal())
+  const m = await mal()
+  draw(m, Object.keys(m).length ? CREDIT : 'Pictures could not load. Reload in a minute.')
 }
 
 // Original sticker and wallpaper designs: name and magic symbol only
@@ -91,7 +92,7 @@ async function person(s) {
   const c = CHARS.find(x => x[0].toLowerCase() === s)
   if (!c) { $('#app').innerHTML = '<div id="cast"></div>'; return cast() }
   const here = () => location.hash === '#c/' + s && $('#shots')
-  const shot = (u, own) => `<figure><img loading="lazy" src="${esc(u)}" alt="${c[1]}"><a class="btn" href="${esc(u)}" ${own ? 'download' : 'target="_blank" rel="noopener"'}>${own ? 'Download' : 'Open to save'}</a></figure>`
+  const shot = (u, own) => `<figure><img loading="lazy" referrerpolicy="no-referrer" src="${esc(u)}" alt="${c[1]}"><a class="btn" href="${esc(u)}" ${own ? 'download' : 'target="_blank" rel="noopener"'}>${own ? 'Download' : 'Open to save'}</a></figure>`
   const own = (CONFIG.art?.[c[0]] || []).map(u => shot(u, true)).join('')
   $('#app').innerHTML = `<a class="btn" href="#c/">All characters</a>
   <section class="panel bio"><div id="pic">${face(c, MAL?.[c[0]])}</div><div><h1>${c[1]}</h1><p class="chips"><span>${icon(c)}${c[3]} magic</span><span>${c[2]}</span></p><ul>${c.slice(5).map(f => `<li>${f}</li>`).join('')}</ul></div></section>
@@ -109,6 +110,6 @@ async function person(s) {
     const { data } = await (await fetch(`${API}characters/${m.id}/pictures`)).json()
     if (!here()) return
     $('#shots').innerHTML = own + data.map(p => shot(p.jpg.image_url)).join('')
-    $('#credit').textContent = 'Pictures from MyAnimeList. Rights stay with their owners.'
+    $('#credit').textContent = CREDIT
   } catch { if (here()) $('#credit').textContent = 'Pictures could not load. Reopen this page in a minute.' }
 }
