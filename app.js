@@ -43,7 +43,7 @@ function watch(v) {
     <div id="player"></div>
     <p id="fail" role="alert" hidden>Video did not load. The host may be busy or blocking playback. Retry, or use Download. <button id="retry">Retry</button></p>
     <h1>${esc(v.title)}</h1><p class="meta">${esc(label(v))}</p>
-    <p class="row">${prev ? `<a class="btn" href="#${prev.id}">Previous</a>` : ''}${next ? `<a class="btn" id="next" href="#${next.id}">Next</a>` : ''}<a class="btn go" id="dl" href="${esc(url)}" download>Download</a><button id="share">Share</button></p>
+    <p class="row">${prev ? `<a class="btn" href="#${prev.id}">Previous</a>` : ''}${next ? `<a class="btn" id="next" href="#${next.id}">Next</a>` : ''}<a class="btn go" id="dl" href="${esc(url)}" download>Download</a>${subs.map(s => `<a class="btn sub" href="${esc(s.url)}?download=${encodeURIComponent(s.name)}">Subtitle (${esc(s.name.split('.').slice(1).slice(-2).join('.'))})</a>`).join('')}<button id="share">Share</button></p>
     <p>${esc(v.description)}</p>
     <label class="drop" data-hint="Drop .srt, .vtt or .ass here"><input id="own" type="file" accept=".srt,.vtt,.ass"><b>Your subtitle file</b><small>Drop .srt, .vtt or .ass here</small></label>
   </div><aside class="panel"><h2>Episodes</h2>
@@ -69,6 +69,7 @@ function watch(v) {
   art.on('error', (_, n) => { if (n >= Artplayer.RECONNECT_TIME_MAX) $('#fail').hidden = false })
   $('#retry').onclick = route
   $('#dl').onclick = () => { toast('Download started'); try { localStorage.dl = JSON.stringify([v.id, ...saved().filter(x => x !== v.id)]) } catch {} }
+  document.querySelectorAll('.sub').forEach(a => a.onclick = () => toast('Download started'))
   $('#share').onclick = () => (navigator.share ? navigator.share({ url: location.href }) : navigator.clipboard.writeText(location.href).then(() => toast('Link copied'))).catch(() => {})
   $('#own').onchange = e => { const f = e.target.files[0]; if (f) show(URL.createObjectURL(f), ext(f.name)) }
   try { localStorage.seen = JSON.stringify([v.id, ...seen().filter(x => x !== v.id)].slice(0, 6)) } catch {}
