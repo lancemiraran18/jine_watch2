@@ -1,4 +1,21 @@
 let videos = [], art, yt
+const mine = () => { try { return JSON.parse(localStorage.fav) || [] } catch { return [] } }
+const pick = ids => ids.map(id => videos.find(v => v.id === id)).filter(Boolean)
+const lang = n => (n.match(/[._-](ja|jpn|fil|tl|es)\.\w+$/i)?.[1] || 'en').toUpperCase()
+console.assert(lang('a.en.srt') === 'EN' && lang('a.ja.ass') === 'JA', 'sub label broken')
+
+// Own pictures (CONFIG.characters) win; otherwise AniList's public API, cached per device
+async function cast() {
+  let a = CONFIG.characters
+  try { a ||= JSON.parse(localStorage.cast || 'null') } catch {}
+  if (!a) try {
+    const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: '{Media(search:"Black Clover",type:ANIME,format:TV){characters(sort:FAVOURITES_DESC,perPage:16){nodes{name{full}image{large}}}}}' }) })
+    a = (await r.json()).data.Media.characters.nodes.map(c => ({ name: c.name.full, img: c.image.large }))
+    try { localStorage.cast = JSON.stringify(a) } catch {}
+  } catch { return }
+  const box = $('#cast')
+  if (box && a.length) box.innerHTML = `<h2>Characters</h2><div class="cast">${a.map(c => `<figure><img loading="lazy" src="${esc(c.img)}" alt=""><figcaption>${esc(c.name)}</figcaption></figure>`).join('')}</div>${CONFIG.characters ? '' : '<small>Character pictures from AniList</small>'}`
+}
 const seen = () => { try { return JSON.parse(localStorage.seen) || [] } catch { return [] } }
 const toast = m => { $('#toast').textContent = m; $('#toast').className = 'on'; setTimeout(() => $('#toast').className = '', 2500) }
 const label = v => [v.season && 'S' + v.season, v.episode && 'E' + v.episode, v.episode_title].filter(Boolean).join(' · ')
@@ -17,9 +34,13 @@ function home() {
     return
   }
   const [first, ...rest] = CONFIG.trailers, top = videos[0]
-  $('#app').innerHTML = `<div class="billboard"><section id="hero" style="background-image:url(https://i.ytimg.com/vi/${first}/hqdefault.jpg)"></section><div class="info"><i class="clover"></i><h1>Black Clover</h1>${top ? `<p>${esc(top.description || label(top))}</p>` : ''}<p class="row">${top ? `<a class="btn go" href="#${top.id}">Watch now</a>` : ''}<button id="mute">Unmute</button></p></div></div>`
-    + grid('Continue watching', seen().map(id => videos.find(v => v.id === id)).filter(Boolean), 'rail')
-    + (grid('All videos', videos) || '<p>No videos yet</p>')
+  $('#app').innerHTML = `<div class="billboard"><section id="hero" style="background-image:url(https://i.ytimg.com/vi/${first}/hqdefault.jpg)"></section><div class="info"><i class="clover"></i><h1>Black Clover</h1>${top ? `<p>${esc(top.description || label(top))}</p>` : ''}<p class="row">${top ? `<a class="btn go" href="#${top.id}">Watch now</a>` : ''}<button id="lucky">Surprise me</button><button id="mute">Unmute</button></p></div></div>`
+    + grid('Continue watching', pick(seen()), 'rail')
+    + grid('My List', pick(mine()), 'rail')
+    + ([...new Set(videos.map(v => v.season || 0))].sort((a, b) => (a || 99) - (b || 99)).map(n => grid(n ? 'Season ' + n : 'Extras', videos.filter(v => (v.season || 0) === n).sort((a, b) => a.episode - b.episode), 'rail')).join('') || '<p>No videos yet</p>')
+    + '<div id="cast"></div>'
+  cast()
+  $('#lucky').onclick = () => { if (videos.length) location.hash = videos[Math.random() * videos.length | 0].id }
   const hero = $('#hero')
   setTimeout(() => {
     if (!hero.isConnected) return
@@ -43,7 +64,7 @@ function watch(v) {
     <div id="player">${drive ? `<iframe src="${esc(drive)}" title="${esc(v.title)} video" allow="autoplay; fullscreen" allowfullscreen sandbox="allow-scripts allow-same-origin"></iframe>` : ''}</div>
     <p id="fail" role="alert" hidden>Video did not load. The host may be busy or blocking playback. Retry, or use Download. <button id="retry">Retry</button></p>
     <h1>${esc(v.title)}</h1><p class="meta">${esc(label(v))}</p>
-    <p class="row">${prev ? `<a class="btn" href="#${prev.id}">Previous</a>` : ''}${next ? `<a class="btn" id="next" href="#${next.id}">Next</a>` : ''}<a class="btn go" id="dl" href="${esc(url)}" download>Download</a>${subs.map(s => `<a class="btn sub" href="${esc(s.url)}?download=${encodeURIComponent(s.name)}">Subtitle (${esc(s.name.split('.').slice(1).slice(-2).join('.'))})</a>`).join('')}<button id="share">Share</button></p>
+    <p class="row">${prev ? `<a class="btn" href="#${prev.id}">Previous</a>` : ''}${next ? `<a class="btn" id="next" href="#${next.id}">Next</a>` : ''}<a class="btn go" id="dl" href="${esc(url)}" download>Download video</a>${subs.map(s => `<a class="btn sub" href="${esc(s.url)}?download=${encodeURIComponent(s.name)}">Download ${lang(s.name)} Sub</a>`).join('') || '<button class="nosub">Download EN Sub</button>'}<button id="fav"></button><button id="share">Share</button></p>
     <p>${esc(v.description)}</p>
     ${drive ? '' : `<label class="drop" data-hint="Drop .srt, .vtt or .ass here"><input id="own" type="file" accept=".srt,.vtt,.ass"><b>Your subtitle file</b><small>Drop .srt, .vtt or .ass here</small></label>`}
   </div><aside class="panel"><h2>Episodes</h2>
@@ -61,16 +82,22 @@ function watch(v) {
     const show = (u, type) => { art.subtitle.switch(u, { type }); art.subtitle.show = true }
     art = new Artplayer({
       container: '#player', id: v.id, url, type: 'mp4', theme: '#C1121F',
-      playsInline: true, autoPlayback: true, hotkey: true, setting: true, playbackRate: true, aspectRatio: true,
-      pip: true, fullscreen: !iphone, fullscreenWeb: true, lock: true, fastForward: true, autoOrientation: true, subtitleOffset: true,
+      playsInline: true, autoPlayback: true, hotkey: true, setting: true, playbackRate: true, aspectRatio: innerWidth > 640, miniProgressBar: true,
+      pip: innerWidth > 640, fullscreen: !iphone, fullscreenWeb: true, lock: true, fastForward: true, autoOrientation: true, subtitleOffset: true,
       subtitle: subs[0] ? { url: subs[0].url, type: ext(subs[0].url) } : {},
       settings: subs.length ? [{ html: 'Subtitles', selector: [{ html: 'Off' }, ...subs.map(s => ({ html: esc(s.name), url: s.url }))],
         onSelect(s) { s.url ? show(s.url, ext(s.url)) : art.subtitle.show = false; return s.html } }] : [],
       controls: [{ position: 'right', html: '+85s', tooltip: 'Skip intro', click: () => { art.seek = art.currentTime + 85 } }]
     })
+    art.on('video:ended', () => { if (next) { toast('Next episode in 3 seconds'); setTimeout(() => { if (location.hash === '#' + v.id) location.hash = next.id }, 3000) } })
     art.on('error', (_, n) => { if (n >= Artplayer.RECONNECT_TIME_MAX) $('#fail').hidden = false })
     $('#own').onchange = e => { const f = e.target.files[0]; if (f) show(URL.createObjectURL(f), ext(f.name)) }
   }
+  const fav = $('#fav'), paint = () => fav.textContent = mine().includes(v.id) ? '♥ In My List' : '♡ My List'
+  fav.onclick = () => { const a = mine(); try { localStorage.fav = JSON.stringify(a.includes(v.id) ? a.filter(x => x !== v.id) : [v.id, ...a]) } catch {} paint() }
+  paint()
+  const nosub = $('.nosub')
+  if (nosub) nosub.onclick = () => toast('No sub uploaded for this episode yet')
   $('#retry').onclick = route
   $('#dl').onclick = () => { toast('Download started'); try { localStorage.dl = JSON.stringify([v.id, ...saved().filter(x => x !== v.id)]) } catch {} }
   document.querySelectorAll('.sub').forEach(a => a.onclick = () => toast('Download started'))
