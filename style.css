@@ -115,4 +115,6 @@ nav.bar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.
 #hero{max-height:none}
 #rows img{width:72px}
 }
+/* Narrow phones: without this the fullscreen button is cut off */
+@media(max-width:420px){#player .art-control-volume,#player .art-control-pip{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
