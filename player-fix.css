@@ -1,0 +1,19 @@
+/* Drive frame: full screen button */
+#player{position:relative}
+#player .fsb{position:absolute;top:8px;left:8px;z-index:2;width:44px;padding:0;background:#0b0b0dd9}
+
+/* Phones: Drive's controls have a fixed pixel size, so draw the frame bigger and shrink it. --z = control size */
+@media(max-width:640px),(max-height:500px){
+#player iframe{--z:.5;width:calc(100% / var(--z));height:calc(100% / var(--z));transform:scale(var(--z));transform-origin:0 0}
+}
+
+/* Full screen: normal-size controls. .fs is the fallback for iPhone */
+#player:is(.fs,:fullscreen){border-radius:0}
+#player:is(.fs,:fullscreen) iframe{--z:1}
+#player.fs{position:fixed;inset:0;z-index:50;width:100vw;height:100dvh;max-width:none;margin:0;aspect-ratio:auto;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+body:has(#player.fs){overflow:hidden}
+/* Portrait: turn the player sideways */
+@media(orientation:portrait){
+#player.fs{left:100vw;right:auto;bottom:auto;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg);padding:0 env(safe-area-inset-bottom) 0 env(safe-area-inset-top)}
+#player.fs .fsb{left:calc(8px + env(safe-area-inset-top))}
+}
