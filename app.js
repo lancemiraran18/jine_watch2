@@ -25,6 +25,7 @@ function home() {
   $('#app').innerHTML = `<div class="billboard"><section id="hero" style="background-image:url(https://i.ytimg.com/vi/${first}/hqdefault.jpg)"></section><div class="info"><i class="clover"></i><h1>Black Clover</h1>${top ? `<p>${esc(top.description || label(top))}</p>` : ''}<p class="row">${top ? `<a class="btn go" href="#${top.id}">Watch now</a>` : ''}<button id="lucky">Surprise me</button><button id="mute">Unmute</button></p></div></div>`
     + grid('Continue watching', pick(seen()), 'rail')
     + grid('My List', pick(mine()), 'rail')
+    + plRail()
     + ([...new Set(videos.map(v => v.season || 0))].sort((a, b) => (a || 99) - (b || 99)).map(n => grid(n ? 'Season ' + n : 'Extras', videos.filter(v => (v.season || 0) === n).sort((a, b) => a.episode - b.episode), 'rail')).join('') || '<p>No videos yet</p>')
     + '<div id="cast"></div>'
   cast()
@@ -44,9 +45,10 @@ function home() {
 }
 
 function watch(v) {
-  const eps = videos.filter(x => x.title === v.title).sort((a, b) => a.season - b.season || a.episode - b.episode)
+  const p = PLS.find(x => x.id === sessionStorage.pl && x.video_ids.includes(v.id))
+  const eps = p ? pick(p.video_ids) : videos.filter(x => x.title === v.title).sort((a, b) => a.season - b.season || a.episode - b.episode)
   const i = eps.indexOf(v), prev = eps[i - 1], next = eps[i + 1], url = src(v.link), subs = v.subs || [], drive = embed(v.link)
-  const seasons = [...new Set(eps.map(x => x.season))]
+  const seasons = p ? [] : [...new Set(eps.map(x => x.season))]
   // No allow-popups in the sandbox: Drive's pop-out button cannot take viewers off the site
   $('#app').innerHTML = `<div class="watch"><div>
     <div id="player">${drive ? `<iframe src="${esc(drive)}" title="${esc(v.title)} video" allow="autoplay; fullscreen" allowfullscreen sandbox="allow-scripts allow-same-origin"></iframe>` : ''}</div>
@@ -55,9 +57,9 @@ function watch(v) {
     <p class="row">${prev ? `<a class="btn" href="#${prev.id}">Previous</a>` : ''}${next ? `<a class="btn" id="next" href="#${next.id}">Next</a>` : ''}<a class="btn go" id="dl" href="${esc(url)}" download>Download video</a>${subs.map(s => `<a class="btn sub" href="${esc(s.url)}?download=${encodeURIComponent(s.name)}">Download ${lang(s.name)} Sub</a>`).join('') || '<button class="nosub">Download EN Sub</button>'}<button id="fav"></button><button id="share">Share</button></p>
     <p>${esc(v.description)}</p>
     ${drive ? '' : `<label class="drop" data-hint="Drop .srt, .vtt or .ass here"><input id="own" type="file" accept=".srt,.vtt,.ass"><b>Your subtitle file</b><small>Drop .srt, .vtt or .ass here</small></label>`}
-  </div><aside class="panel"><h2>Episodes</h2>
+  </div><aside class="panel"><h2>${p ? esc(p.title) : 'Episodes'}</h2>${p ? `<p>${esc(p.description)}</p>` : ''}
     ${seasons.length > 1 ? `<div class="tabs">${seasons.map(n => `<button data-s="${n}" aria-pressed="${n === v.season}">${n ? 'Season ' + n : 'Extras'}</button>`).join('')}</div>` : ''}
-    <ol class="eps">${eps.map(x => `<li data-s="${x.season}" ${x.season === v.season ? '' : 'hidden'}><a href="#${x.id}" ${x === v ? 'aria-current="true"' : ''}><img loading="lazy" alt="" src="${esc(thumb(x))}"><span><b>${esc(x.episode_title || x.title)}</b><small>${x.episode ? 'Episode ' + x.episode : ''}</small></span></a></li>`).join('')}</ol>
+    <ol class="eps">${eps.map(x => `<li data-s="${x.season}" ${p || x.season === v.season ? '' : 'hidden'}><a href="#${x.id}" ${x === v ? 'aria-current="true"' : ''}><img loading="lazy" alt="" src="${esc(thumb(x))}"><span><b>${esc(x.episode_title || x.title)}</b><small>${x.episode ? 'Episode ' + x.episode : ''}</small></span></a></li>`).join('')}</ol>
   </aside></div>`
   const tabs = document.querySelectorAll('.tabs button')
   tabs.forEach(b => b.onclick = () => {
@@ -102,15 +104,15 @@ function route() {
   art?.destroy(); art = null; watcher.disconnect(); yt = null
   const h = location.hash.slice(1), searching = $('#q').value
   const v = !searching && videos.find(x => x.id === h)
-  v ? watch(v) : !searching && h.startsWith('c/') ? person(h.slice(2)) : !searching && h === 'downloads' ? downloads() : home()
-  document.querySelectorAll('nav a').forEach(a => a.toggleAttribute('data-on', a.hash === (h === 'downloads' ? '#downloads' : h.startsWith('c/') ? '#c/' : '')))
+  v ? watch(v) : !searching && h.startsWith('p/') ? playlistPage(h.slice(2)) : !searching && h.startsWith('c/') ? person(h.slice(2)) : !searching && h === 'downloads' ? downloads() : home()
+  document.querySelectorAll('nav a').forEach(a => a.toggleAttribute('data-on', a.hash === (h === 'downloads' ? '#downloads' : h.startsWith('c/') ? '#c/' : h.startsWith('p/') ? '#p/' : '')))
 }
 $('#seek').onclick = () => { scrollTo(0, 0); $('#q').focus() }
 async function load() {
   if (!db) return $('#app').innerHTML = '<p>Cannot connect. Check your internet and the Supabase URL and key in config.js.</p>'
   const { data, error } = await list()
   if (error) return $('#app').innerHTML = '<p>Could not load videos. <button onclick="load()">Retry</button></p>'
-  videos = data; route()
+  videos = data; await loadPlaylists(); route()
 }
 addEventListener('hashchange', () => { $('#q').value = ''; route(); scrollTo(0, 0); slash() })
 $('#q').oninput = route
@@ -121,4 +123,4 @@ addEventListener('keydown', e => {
   if (e.key === 'n') $('#next')?.click()
   if (e.key === 'c' && art) art.subtitle.show = !art.subtitle.show
 })
-load()
+load().finally(hideLoader)

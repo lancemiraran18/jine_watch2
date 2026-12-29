@@ -2,15 +2,17 @@
 <html lang="en">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#eef3df">
 <title>JINE</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="player-fix.css"><link rel="stylesheet" href="cute.css">
-<header><a href="#" class="logo">JINE</a><nav class="top"><a href="#">Home</a><a href="#c/">Characters</a><a href="#downloads">Downloads</a></nav><input id="q" type="search" placeholder="Search episodes" aria-label="Search episodes"></header>
+<header><a href="#" class="logo">JINE</a><nav class="top"><a href="#">Home</a><a href="#c/">Characters</a><a href="#p/">Playlists</a><a href="#downloads">Downloads</a></nav><input id="q" type="search" placeholder="Search episodes" aria-label="Search episodes"></header>
+<div id="loader"><div class="ring"><canvas id="lpic" width="320" height="320"></canvas></div><p id="lname">Opening JINE</p></div><div id="fx" aria-hidden="true"></div>
 <main id="app"><div class="skel wide"></div><div class="grid"><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i></div></main>
 <nav class="bar" aria-label="Main">
   <a href="#"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Home</a>
   <a href="#c/"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>Characters</a>
+  <a href="#p/"><svg viewBox="0 0 24 24"><path d="M4 6h12M4 12h9M4 18h9M17 12v9l5-4.500z"/></svg>Playlists</a>
   <button id="seek"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg>Search</button>
   <a href="#downloads"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/></svg>Downloads</a>
 </nav>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/artplayer@5/dist/artplayer.js"></script>
-<script src="config.js"></script><script src="common.js"></script><script src="fx.js"></script><script src="characters.js"></script><script src="app.js"></script><script src="fullscreen.js"></script>
+<script src="config.js"></script><script src="common.js"></script><script src="fx.js"></script><script src="characters.js"></script><script src="playlists.js"></script><script src="effects.js"></script><script src="app.js"></script><script src="fullscreen.js"></script>

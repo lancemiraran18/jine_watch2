@@ -7,7 +7,7 @@ async function refresh() {
   videos = data
   $('#count').textContent = data.length
   $('#seasons').textContent = new Set(data.filter(v => v.season).map(v => `${v.title} ${v.season}`)).size
-  render()
+  render(); playlists()
 }
 function render() {
   const q = $('#find').value.toLowerCase()
@@ -66,5 +66,46 @@ $('#rows').onclick = async e => {
   if (a === 'edit') { editing = v.id; mode('Edit video', 'Save changes') }
   else form.elements.episode.value = (v.episode || 0) + 1
   form.scrollIntoView()
+}
+// Playlists: every change saves at once
+let pls = []
+async function playlists() {
+  const { data, error } = await db.from('playlists').select('*').order('created_at')
+  if (error) return $('#pls').innerHTML = `<small>Run playlists.sql in Supabase to turn playlists on. (${esc(error.message)})</small>`
+  pls = data; drawPls()
+}
+const epName = v => v ? `${v.title} S${v.season ?? '-'} E${v.episode ?? '-'} ${v.episode_title || ''}` : 'Deleted video'
+function drawPls() {
+  const sorted = [...videos].sort((a, b) => a.season - b.season || a.episode - b.episode)
+  $('#pls').innerHTML = pls.map((p, n) => `<article class="pledit" data-n="${n}"><input data-f="title" value="${esc(p.title)}" aria-label="Playlist title"><textarea data-f="description" rows="2" aria-label="Playlist description">${esc(p.description)}</textarea>
+    <ol>${p.video_ids.map((id, i) => `<li><span>${esc(epName(videos.find(v => v.id === id)))}</span><button data-a="up" data-i="${i}" aria-label="Move up">↑</button><button data-a="down" data-i="${i}" aria-label="Move down">↓</button><button data-a="out" data-i="${i}">Remove</button></li>`).join('')}</ol>
+    <div class="row"><select aria-label="Episode to add">${sorted.filter(v => !p.video_ids.includes(v.id)).map(v => `<option value="${v.id}">${esc(epName(v))}</option>`).join('')}</select><button data-a="add">Add episode</button><button class="danger" data-a="drop">Delete playlist</button></div></article>`).join('') || '<small>No playlists yet</small>'
+}
+async function keep(p) {
+  const { error } = await db.from('playlists').update({ title: p.title, description: p.description, video_ids: p.video_ids }).eq('id', p.id)
+  say(error ? error.message : 'Saved')
+}
+$('#pls').onchange = e => { const f = e.target.dataset.f; if (!f) return; const p = pls[e.target.closest('article').dataset.n]; p[f] = e.target.value; keep(p) }
+$('#pls').onclick = async e => {
+  const { a, i } = e.target.dataset
+  if (!a) return
+  const art = e.target.closest('article'), p = pls[art.dataset.n], ids = p.video_ids, k = +i
+  if (a === 'drop') {
+    if (!confirm(`Delete playlist ${p.title}?`)) return
+    const { error } = await db.from('playlists').delete().eq('id', p.id)
+    return error ? say(error.message) : playlists()
+  }
+  if (a === 'add') { const id = art.querySelector('select').value; if (id) ids.push(id) }
+  if (a === 'out') ids.splice(k, 1)
+  if (a === 'up' && k > 0) ids.splice(k - 1, 0, ...ids.splice(k, 1))
+  if (a === 'down' && k < ids.length - 1) ids.splice(k + 1, 0, ...ids.splice(k, 1))
+  drawPls(); keep(p)
+}
+$('#plnew').onsubmit = async e => {
+  e.preventDefault()
+  const f = e.target.elements
+  const { error } = await db.from('playlists').insert({ title: f.title.value.trim(), description: f.description.value })
+  if (error) return say(error.message)
+  e.target.reset(); playlists()
 }
 db ? enter() : say('Set config.js first')

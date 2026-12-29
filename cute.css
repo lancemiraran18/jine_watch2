@@ -53,3 +53,27 @@ nav.bar{background:#fbfcf4f7;border-radius:24px 24px 0 0}
 .watch .row{display:grid;grid-template-columns:1fr 1fr}
 #player:has(iframe){aspect-ratio:4/3}
 }
+#loader{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:24px;background:var(--bg);font:600 18px Fredoka,sans-serif;animation:gone 0s 8s forwards}
+.ring{position:relative;width:180px;height:180px;display:grid;place-items:center}
+.ring::before{content:"";position:absolute;inset:-12px;border:4px dashed var(--red);border-radius:50%;animation:spin 6s linear infinite}
+.ring img{width:164px;height:164px;border-radius:50%;object-fit:cover;object-position:top}
+.ring canvas{width:160px;height:160px;animation:hop 1s ease-in-out infinite}
+#fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+#fx i{position:absolute;top:-24px;width:16px;height:16px;opacity:.3;background:var(--clover) center/contain no-repeat;animation:fall linear infinite}
+body:has(#player) #fx{display:none}
+.bio{position:relative;overflow:hidden}
+.magic{position:absolute;inset:0;pointer-events:none;color:var(--red);opacity:.25}
+.magic i{position:absolute;bottom:-24px;animation:drift 7s linear infinite}
+@keyframes gone{to{visibility:hidden}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes hop{50%{transform:translateY(-12px)}}
+@keyframes fall{to{transform:translate(40px,110vh) rotate(360deg)}}
+@keyframes drift{to{transform:translateY(-420px) rotate(180deg)}}
+@media(prefers-reduced-motion:reduce){.ring::before,.ring canvas{animation:none}#fx,.magic{display:none}}
+.plhead{margin:16px 0}
+.card.pl small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#plnew,.pledit{display:grid;gap:8px}
+.pledit{margin-top:16px;padding-top:16px;border-top:2px solid var(--line)}
+.pledit li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.pledit li span{flex:1}
+.pledit select{flex:1;min-width:0;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--bone)}
