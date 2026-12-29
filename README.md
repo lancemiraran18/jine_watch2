@@ -13,3 +13,4 @@ A direct MP4 URL (for example Cloudflare R2) also works in the link field. Those
 
 9. Playlists: run `playlists.sql` in the SQL Editor once, then create them in `/admin`. Keep sign-ups off: any signed-in account can edit playlists.
 10. Your own stickers and wallpapers: run `art.sql` once, then upload images in `/admin`.
+11. Views, reactions and comments: run `social.sql` once. Delete unwanted comments in `/admin` > Comments.

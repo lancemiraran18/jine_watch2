@@ -7,7 +7,7 @@ console.assert(lang('a.en.srt') === 'EN' && lang('a.ja.ass') === 'JA', 'sub labe
 const seen = () => { try { return JSON.parse(localStorage.seen) || [] } catch { return [] } }
 const toast = m => { $('#toast').textContent = m; $('#toast').className = 'on'; setTimeout(() => $('#toast').className = '', 2500) }
 const label = v => [v.season && 'S' + v.season, v.episode && 'E' + v.episode, v.episode_title].filter(Boolean).join(' · ')
-const card = (v, i) => `<a class="card" href="#${v.id}" style="--i:${Math.min(i, 12)}"><span><img loading="lazy" alt="" src="${esc(thumb(v))}" onerror="this.style.visibility='hidden'">${v.episode ? `<em>E${v.episode}</em>` : ''}</span><b>${esc(v.title)}</b><small>${esc(label(v))}</small></a>`
+const card = (v, i) => `<a class="card" href="#${v.id}" style="--i:${Math.min(i, 12)}"><span><img loading="lazy" alt="" src="${esc(thumb(v))}" onerror="this.style.visibility='hidden'">${v.episode ? `<em>E${v.episode}</em>` : ''}</span><b>${esc(v.title)}</b><small>${esc([label(v), viewLabel(v)].filter(Boolean).join(' · '))}</small></a>`
 const grid = (h, a, type = '') => a.length ? `<h2>${h}</h2><div class="grid ${type}">${a.map(card).join('')}</div>` : ''
 const saved = () => { try { return JSON.parse(localStorage.dl) || [] } catch { return [] } }
 const tell = func => yt?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*')
@@ -24,6 +24,7 @@ function home() {
   const [first, ...rest] = CONFIG.trailers, top = videos[0]
   $('#app').innerHTML = `<div class="billboard"><section id="hero" style="background-image:url(https://i.ytimg.com/vi/${first}/hqdefault.jpg)"></section><div class="info"><i class="clover"></i><h1>Black Clover</h1>${top ? `<p>${esc(top.description || label(top))}</p>` : ''}<p class="row">${top ? `<a class="btn go" href="#${top.id}">Watch now</a>` : ''}<button id="lucky">Surprise me</button><button id="mute">Unmute</button></p></div></div>`
     + grid('Continue watching', pick(seen()), 'rail')
+    + grid('Most watched', videos.filter(v => VIEWS[v.id]).sort((a, b) => VIEWS[b.id] - VIEWS[a.id]).slice(0, 12), 'rail')
     + grid('My List', pick(mine()), 'rail')
     + plRail()
     + ([...new Set(videos.map(v => v.season || 0))].sort((a, b) => (a || 99) - (b || 99)).map(n => grid(n ? 'Season ' + n : 'Extras', videos.filter(v => (v.season || 0) === n).sort((a, b) => a.episode - b.episode), 'rail')).join('') || '<p>No videos yet</p>')
@@ -53,10 +54,12 @@ function watch(v) {
   $('#app').innerHTML = `<div class="watch"><div>
     <div id="player">${drive ? `<iframe src="${esc(drive)}" title="${esc(v.title)} video" allow="autoplay; fullscreen" allowfullscreen sandbox="allow-scripts allow-same-origin"></iframe>` : ''}</div>
     <p id="fail" role="alert" hidden>Video did not load. The host may be busy or blocking playback. Retry, or use Download. <button id="retry">Retry</button></p>
-    <h1>${esc(v.title)}</h1><p class="meta">${esc(label(v))}</p>
+    <h1>${esc(v.title)}</h1><p class="meta">${esc(label(v))}<span id="vcount">${viewLabel(v)}</span></p>
+    <div class="react"></div>
     <p class="row">${prev ? `<a class="btn" href="#${prev.id}">Previous</a>` : ''}${next ? `<a class="btn" id="next" href="#${next.id}">Next</a>` : ''}<a class="btn go" id="dl" href="${esc(url)}" download>Download video</a>${subs.map(s => `<a class="btn sub" href="${esc(s.url)}?download=${encodeURIComponent(s.name)}">Download ${lang(s.name)} Sub</a>`).join('') || '<button class="nosub">Download EN Sub</button>'}<button id="fav"></button><button id="share">Share</button></p>
     <p>${esc(v.description)}</p>
     ${drive ? '' : `<label class="drop" data-hint="Drop .srt, .vtt or .ass here"><input id="own" type="file" accept=".srt,.vtt,.ass"><b>Your subtitle file</b><small>Drop .srt, .vtt or .ass here</small></label>`}
+  <section class="panel" id="talk"></section>
   </div><aside class="panel"><h2>${p ? esc(p.title) : 'Episodes'}</h2>${p ? `<p>${esc(p.description)}</p>` : ''}
     ${seasons.length > 1 ? `<div class="tabs">${seasons.map(n => `<button data-s="${n}" aria-pressed="${n === v.season}">${n ? 'Season ' + n : 'Extras'}</button>`).join('')}</div>` : ''}
     <ol class="eps">${eps.map(x => `<li data-s="${x.season}" ${p || x.season === v.season ? '' : 'hidden'}><a href="#${x.id}" ${x === v ? 'aria-current="true"' : ''}><img loading="lazy" alt="" src="${esc(thumb(x))}"><span><b>${esc(x.episode_title || x.title)}</b><small>${x.episode ? 'Episode ' + x.episode : ''}</small></span></a></li>`).join('')}</ol>
@@ -93,6 +96,7 @@ function watch(v) {
   document.querySelectorAll('.sub').forEach(a => a.onclick = () => toast('Download started'))
   $('#share').onclick = () => (navigator.share ? navigator.share({ url: location.href }) : navigator.clipboard.writeText(location.href).then(() => toast('Link copied'))).catch(() => {})
   try { localStorage.seen = JSON.stringify([v.id, ...seen().filter(x => x !== v.id)].slice(0, 6)) } catch {}
+  social(v)
 }
 
 function downloads() {
@@ -112,13 +116,13 @@ async function load() {
   if (!db) return $('#app').innerHTML = '<p>Cannot connect. Check your internet and the Supabase URL and key in config.js.</p>'
   const { data, error } = await list()
   if (error) return $('#app').innerHTML = '<p>Could not load videos. <button onclick="load()">Retry</button></p>'
-  videos = data; await loadPlaylists(); route()
+  videos = data; await Promise.all([loadPlaylists(), loadViews()]); route(); logView('').then(() => {})
 }
 addEventListener('hashchange', () => { $('#q').value = ''; route(); scrollTo(0, 0); slash() })
 $('#q').oninput = route
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('#q').value) { $('#q').value = ''; route(); return }
-  if (e.target.matches('input') || e.ctrlKey || e.metaKey) return
+  if (e.target.matches('input, textarea') || e.ctrlKey || e.metaKey) return
   if (e.key === '/') { e.preventDefault(); $('#q').focus() }
   if (e.key === 'n') $('#next')?.click()
   if (e.key === 'c' && art) art.subtitle.show = !art.subtitle.show
