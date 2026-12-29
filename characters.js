@@ -1,6 +1,6 @@
-// Facts are short notes written for JINE. Pictures load live from MyAnimeList (Tenrai API; Jikan's public API shut down on 1 Oct 2026); none are stored in this project.
+// Facts are short notes written for JINE. Pictures load live from MyAnimeList (Tenrai API; Jikan's public API shut down on 1 Oct 2026) and the Black Clover Wiki; none are stored in this project.
 const API = 'https://api.tenrai.org/v1/'
-const CREDIT = 'Pictures from MyAnimeList via Tenrai. Rights stay with their owners.'
+const CREDIT = 'Pictures from MyAnimeList (via Tenrai) and the Black Clover Wiki. Rights stay with their owners.'
 const ICON = {
   x: 'M6 6l12 12M18 6L6 18', wind: 'M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7',
   drop: 'M12 3c-4 6-6 8-6 12a6 6 0 0 0 12 0c0-4-2-6-6-12z', moon: 'M14 3a9 9 0 1 0 7 13 8 8 0 0 1-7-13z',
@@ -28,6 +28,15 @@ const CHARS = [
 ]
 const keyOf = n => CHARS.find(c => n.split(/[, ]+/).includes(c[0]))?.[0]
 console.assert(keyOf('Silva, Noelle') === 'Noelle' && !keyOf('Silva, Solid'), 'name match broken')
+
+// Wiki files named after the character. Skips swimwear and bath shots: several characters are teens.
+const named = n => new RegExp(`^File:${n}\\b(?!.*(bath|swim|beach|nude|naked|underwear))`, 'i')
+console.assert(named('Asta').test("File:Asta's sword.png") && !named('Asta').test('File:Astaroth.png'), 'wiki filter broken')
+async function wiki(n) {
+  const r = await (await fetch(`https://blackclover.fandom.com/api.php?action=query&format=json&origin=*&generator=allimages&gaiprefix=${n}&gailimit=500&prop=imageinfo&iiprop=url|size|mime`)).json()
+  return Object.values(r.query?.pages || {}).filter(p => named(n).test(p.title)).map(p => p.imageinfo?.[0])
+    .filter(i => i && i.width >= 400 && /jpeg|png|webp/.test(i.mime)).map(i => i.url)
+}
 
 let MAL
 async function mal() {
@@ -126,11 +135,11 @@ async function person(s) {
   const c = CHARS.find(x => x[0].toLowerCase() === s)
   if (!c) { $('#app').innerHTML = '<div id="cast"></div>'; return cast() }
   const here = () => location.hash === '#c/' + s && $('#shots')
-  const shot = (u, own) => `<figure><img loading="lazy" referrerpolicy="no-referrer" src="${esc(u)}" alt="${c[1]}"><a class="btn" href="${esc(u)}" ${own ? 'download' : 'target="_blank" rel="noopener"'}>${own ? 'Download' : 'Open to save'}</a></figure>`
-  const own = (CONFIG.art?.[c[0]] || []).map(u => shot(u, true)).join('')
+  const shot = (u, own, thumb = u) => `<figure><img loading="lazy" referrerpolicy="no-referrer" src="${esc(thumb)}" alt="${c[1]}"><a class="btn" href="${esc(u)}" ${own ? 'download' : 'target="_blank" rel="noopener"'}>${own ? 'Download' : 'Open to save'}</a></figure>`
+  const own = (CONFIG.art?.[c[0]] || []).map(u => shot(u, true))
   $('#app').innerHTML = `<a class="btn" href="#c/">All characters</a>
   <section class="panel bio"><div class="magic" aria-hidden="true">${sparks(c)}</div><div id="pic">${face(c, MAL?.[c[0]])}</div><div><h1>${c[1]}</h1><p class="chips"><span>${icon(c)}${c[3]} magic</span><span>${c[2]}</span></p><ul>${c.slice(5).map(f => `<li>${f}</li>`).join('')}</ul></div></section>
-  <h2>Pictures</h2><div class="shots" id="shots">${own}</div><small class="credit" id="credit">Loading pictures…</small>
+  <h2>Pictures</h2><div class="shots" id="shots">${own.join('')}</div><button class="btn" id="more" hidden>Show more</button><small class="credit" id="credit">Loading pictures…</small>
   <h2>Stickers</h2><label class="btn">Use my own picture<input id="mypic" type="file" accept="image/*" hidden></label><div class="goods" id="stickers"></div>
   <h2>Wallpapers</h2><div class="goods" id="walls"></div>`
   await document.fonts?.load('600 64px Fredoka').catch(() => {})
@@ -150,10 +159,16 @@ async function person(s) {
   const m = (await mal())[c[0]]
   if (!here()) return
   $('#pic').innerHTML = face(c, m)
-  try {
-    const { data } = await (await fetch(`${API}characters/${m.id}/pictures`)).json()
-    if (!here()) return
-    $('#shots').innerHTML = own + data.map(p => shot(p.jpg.image_url)).join('')
-    $('#credit').textContent = CREDIT
-  } catch { if (here()) $('#credit').textContent = 'Pictures could not load. Reopen this page in a minute.' }
+  const [pics, art] = await Promise.all([
+    (async () => (await (await fetch(`${API}characters/${m.id}/pictures`)).json()).data.map(p => shot(p.jpg.image_url)))().catch(() => []),
+    wiki(c[0]).then(us => us.map(u => shot(u, false, u.replace('/revision/latest', '/revision/latest/scale-to-width-down/500')))).catch(() => [])
+  ])
+  if (!here()) return
+  const all = [...own, ...pics, ...art]
+  let n = 0
+  const more = () => { $('#shots').insertAdjacentHTML('beforeend', all.slice(n, n += 30).join('')); $('#more').hidden = n >= all.length }
+  $('#shots').innerHTML = ''
+  $('#more').onclick = more
+  more()
+  $('#credit').textContent = pics.length || art.length ? `${all.length} pictures. ${CREDIT}` : 'Pictures could not load. Reopen this page in a minute.'
 }
