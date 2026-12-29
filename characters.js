@@ -135,8 +135,9 @@ async function person(s) {
   const c = CHARS.find(x => x[0].toLowerCase() === s)
   if (!c) { $('#app').innerHTML = '<div id="cast"></div>'; return cast() }
   const here = () => location.hash === '#c/' + s && $('#shots')
-  const shot = (u, own, thumb = u) => `<figure><img loading="lazy" referrerpolicy="no-referrer" src="${esc(thumb)}" alt="${c[1]}"><a class="btn" href="${esc(u)}" ${own ? 'download' : 'target="_blank" rel="noopener"'}>${own ? 'Download' : 'Open to save'}</a></figure>`
-  const own = (CONFIG.art?.[c[0]] || []).map(u => shot(u, true))
+  let k = 0
+  const shot = (u, thumb = u) => `<figure><img loading="lazy" tabindex="0" referrerpolicy="no-referrer" src="${esc(thumb)}" data-full="${esc(u)}" alt="${c[1]}"><a class="btn" href="${esc(saveURL(u))}" download="${c[0]}-${++k}.${u.match(/\.(png|webp|gif)/i)?.[1] || 'jpg'}" target="_blank" rel="noopener" referrerpolicy="no-referrer">Download</a></figure>`
+  const own = (CONFIG.art?.[c[0]] || []).map(u => shot(u))
   $('#app').innerHTML = `<a class="btn" href="#c/">All characters</a>
   <section class="panel bio"><div class="magic" aria-hidden="true">${sparks(c)}</div><div id="pic">${face(c, MAL?.[c[0]])}</div><div><h1>${c[1]}</h1><p class="chips"><span>${icon(c)}${c[3]} magic</span><span>${c[2]}</span></p><ul>${c.slice(5).map(f => `<li>${f}</li>`).join('')}</ul></div></section>
   <h2>Pictures</h2><div class="shots" id="shots">${own.join('')}</div><button class="btn" id="more" hidden>Show more</button><small class="credit" id="credit">Loading pictures…</small>
@@ -161,7 +162,7 @@ async function person(s) {
   $('#pic').innerHTML = face(c, m)
   const [pics, art] = await Promise.all([
     (async () => (await (await fetch(`${API}characters/${m.id}/pictures`)).json()).data.map(p => shot(p.jpg.image_url)))().catch(() => []),
-    wiki(c[0]).then(us => us.map(u => shot(u, false, u.replace('/revision/latest', '/revision/latest/scale-to-width-down/500')))).catch(() => [])
+    wiki(c[0]).then(us => us.map(u => shot(u, u.replace('/revision/latest', '/revision/latest/scale-to-width-down/500')))).catch(() => [])
   ])
   if (!here()) return
   const all = [...own, ...pics, ...art]
@@ -171,4 +172,29 @@ async function person(s) {
   $('#more').onclick = more
   more()
   $('#credit').textContent = pics.length || art.length ? `${all.length} pictures. ${CREDIT}` : 'Pictures could not load. Reopen this page in a minute.'
+}
+
+// Gallery viewer. /dl/* are rewrites in vercel.json: browsers only save files served from our own domain.
+const saveURL = u => u.replace('https://cdn.myanimelist.net/', '/dl/mal/').replace('https://static.wikia.nocookie.net/', '/dl/wiki/') + (u.includes('nocookie.net') ? (u.includes('?') ? '&' : '?') + 'format=original' : '')
+console.assert(saveURL('https://cdn.myanimelist.net/a.jpg') === '/dl/mal/a.jpg', 'download path broken')
+{
+  const peek = document.createElement('img'), view = document.createElement('dialog')
+  Object.assign(peek, { id: 'peek', alt: '', hidden: true, referrerPolicy: 'no-referrer' })
+  view.id = 'view'
+  view.innerHTML = '<img alt="" referrerpolicy="no-referrer"><p><a class="btn" target="_blank" rel="noopener" referrerpolicy="no-referrer">Download</a><button class="btn">Close</button></p>'
+  document.body.append(peek, view)
+  const shotImg = e => e.target.closest?.('.shots img')
+  document.addEventListener('pointerover', e => { const i = e.pointerType === 'mouse' && shotImg(e); if (i) { peek.src = i.src; peek.hidden = false } })
+  document.addEventListener('pointerout', e => { if (shotImg(e)) peek.hidden = true })
+  document.addEventListener('click', e => {
+    const i = shotImg(e)
+    if (!i) return
+    const a = view.querySelector('a'), from = i.nextElementSibling
+    a.href = from.href; a.download = from.download
+    view.querySelector('img').src = i.dataset.full
+    peek.hidden = true; view.showModal()
+  })
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && shotImg(e)) e.target.click() })
+  view.onclick = e => { if (!e.target.closest('a')) view.close() }
+  addEventListener('hashchange', () => { peek.hidden = true; view.close() })
 }
