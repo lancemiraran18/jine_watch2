@@ -71,7 +71,7 @@ function buddy(g, c, x, y, s) {
   const n = CHARS.indexOf(c)
   g.save(); g.translate(x, y); g.scale(s, s); g.lineCap = 'round'; g.lineWidth = 7; g.strokeStyle = C.ink
   g.beginPath(); g.moveTo(0, -112); g.lineTo(0, -88); g.stroke()
-  for (const [dx, dy] of [[-13, -13], [13, -13], [-13, 13], [13, 13]]) dot(g, dx, -117 + dy, 14, 14, C.leaf)
+  for (const [dx, dy] of [[-13, -13], [13, -13], [-13, 13], [13, 13]]) dot(g, dx, -117 + dy, 14, 14, '#9cbf52')
   dot(g, -52, 108, 28, 16, C.ink); dot(g, 52, 108, 28, 16, C.ink)
   dot(g, 0, 10, 125, 105, TINT[c[4]]); g.stroke()
   for (const e of [-44, 44]) {
@@ -139,6 +139,13 @@ async function person(s) {
   const img = first ? await picture(first) : null
   if (!here()) return
   goods(c, img)
+  // the owner's uploads (admin > Stickers and wallpapers) replace the mascots
+  const { data: files } = db ? await db.from('art').select('*').eq('who', c[0]) : {}
+  if (!here()) return
+  for (const [kind, box] of [['sticker', '#stickers'], ['wallpaper', '#walls']]) {
+    const mine = (files || []).filter(a => a.kind === kind)
+    if (mine.length) $(box).innerHTML = mine.map(a => `<figure><img loading="lazy" src="${esc(a.url)}" alt="${c[1]} ${kind}"><a class="btn go" href="${esc(a.url)}?download=${encodeURIComponent(a.name)}">Download</a></figure>`).join('')
+  }
   $('#mypic').onchange = async e => { const f = e.target.files[0]; if (f) goods(c, await picture(URL.createObjectURL(f))) }
   const m = (await mal())[c[0]]
   if (!here()) return

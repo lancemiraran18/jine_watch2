@@ -12,3 +12,4 @@
 A direct MP4 URL (for example Cloudflare R2) also works in the link field. Those play in JINE's own player, with the subtitles attached in `/admin`. `convert.bat` turns MKVs into MP4: put it in your MKV folder and double-click it. Results go to `mp4\`. For R2 links, Download may open the video unless the file has a `Content-Disposition: attachment` header.
 
 9. Playlists: run `playlists.sql` in the SQL Editor once, then create them in `/admin`. Keep sign-ups off: any signed-in account can edit playlists.
+10. Your own stickers and wallpapers: run `art.sql` once, then upload images in `/admin`.

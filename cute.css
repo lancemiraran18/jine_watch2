@@ -77,3 +77,8 @@ body:has(#player) #fx{display:none}
 .pledit li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
 .pledit li span{flex:1}
 .pledit select{flex:1;min-width:0;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--bone)}
+#artnew{display:grid;gap:8px}
+#artnew select{padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--bone)}
+#arts li{display:flex;gap:12px;align-items:center;margin-top:8px}
+#arts img{width:64px;height:64px;object-fit:cover;border-radius:12px}
+#arts span{flex:1;display:grid}

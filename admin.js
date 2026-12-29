@@ -7,7 +7,7 @@ async function refresh() {
   videos = data
   $('#count').textContent = data.length
   $('#seasons').textContent = new Set(data.filter(v => v.season).map(v => `${v.title} ${v.season}`)).size
-  render(); playlists()
+  render(); playlists(); arts()
 }
 function render() {
   const q = $('#find').value.toLowerCase()
@@ -107,5 +107,32 @@ $('#plnew').onsubmit = async e => {
   const { error } = await db.from('playlists').insert({ title: f.title.value.trim(), description: f.description.value })
   if (error) return say(error.message)
   e.target.reset(); playlists()
+}
+// Your own sticker and wallpaper files, per character
+const artForm = $('#artnew')
+artForm.elements.who.innerHTML = CHARS.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('')
+async function arts() {
+  const { data, error } = await db.from('art').select('*').order('created_at', { ascending: false })
+  $('#arts').innerHTML = error ? '<li><small>Run art.sql in Supabase to turn uploads on.</small></li>'
+    : data.map(a => `<li><img loading="lazy" alt="" src="${esc(a.url)}"><span><b>${esc(a.who)}</b><small>${esc(a.kind)}</small></span><button class="danger" data-id="${a.id}">Delete</button></li>`).join('') || '<li>Nothing uploaded yet</li>'
+}
+artForm.onsubmit = async e => {
+  e.preventDefault()
+  const f = artForm.elements, button = e.submitter
+  button.disabled = true; say('Uploading…')
+  try {
+    for (const file of f.file.files) {
+      const { error } = await db.from('art').insert({ who: f.who.value, kind: f.kind.value, name: file.name, url: await up(file) })
+      if (error) throw error
+    }
+    artForm.reset(); say('Uploaded'); arts()
+  } catch (err) { say(err.message) }
+  button.disabled = false
+}
+$('#arts').onclick = async e => {
+  const id = e.target.dataset.id
+  if (!id || !confirm('Delete this file from the character page?')) return
+  const { error } = await db.from('art').delete().eq('id', id)
+  error ? say(error.message) : arts()
 }
 db ? enter() : say('Set config.js first')

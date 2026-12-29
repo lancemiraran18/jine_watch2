@@ -29,7 +29,8 @@
   </form>
   <div class="panel"><h2>Library</h2><input id="find" type="search" placeholder="Search library" aria-label="Search library"><ul id="rows"></ul></div>
   <div class="panel"><h2>Playlists</h2><form id="plnew"><input name="title" placeholder="Playlist title" aria-label="Playlist title" required><textarea name="description" rows="2" placeholder="Playlist description" aria-label="Playlist description"></textarea><button class="go">Create playlist</button></form><div id="pls"></div></div>
+  <div class="panel"><h2>Stickers and wallpapers</h2><form id="artnew"><select name="who" aria-label="Character"></select><select name="kind" aria-label="Type"><option value="sticker">Sticker</option><option value="wallpaper">Wallpaper</option></select><input name="file" type="file" accept="image/*" aria-label="Image files" multiple required><button class="go">Upload</button></form><ul id="arts"></ul></div>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script><script src="common.js"></script><script src="fx.js"></script><script src="admin.js"></script>
+<script src="config.js"></script><script src="common.js"></script><script src="fx.js"></script><script src="characters.js"></script><script src="admin.js"></script>
